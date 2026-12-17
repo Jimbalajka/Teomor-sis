@@ -67,7 +67,6 @@ export function Sidebar({
     ['tree', 'Древо'],
     ['sheet', 'Лист'],
     ['cards', 'Карты'],
-    ['constructor', 'Конструктор'],
     ['cells', 'Клетки'],
     ['rules', 'Правила'],
   ];

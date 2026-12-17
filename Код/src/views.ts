@@ -3,7 +3,6 @@ export type View =
   | 'tree'
   | 'sheet'
   | 'cards'
-  | 'constructor'
   | 'cells'
   | 'rules'
   | 'gm';

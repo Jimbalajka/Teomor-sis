@@ -516,9 +516,12 @@ export function findKvelByName(name: string): KvelDef | undefined {
   return undefined;
 }
 
-/** Стандартный лимит усталости по рангу квеля (индекс = ранг 1…10). */
+/**
+ * Стандартный лимит приёма по рангу квеля (индекс = ранг 1…10).
+ * Шкала автора от 17.12.2026: ранг 1 → 1 лимит, 3 → 2, 5 → 3, 8 → 4.
+ */
 export const STANDARD_KVEL_LIMIT: readonly number[] = [
-  0, 2, 4, 6, 9, 11, 13, 15, 18, 23, 30,
+  0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4,
 ];
 
 export type KvelLimitMode =

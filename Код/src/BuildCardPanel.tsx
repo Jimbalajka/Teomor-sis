@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { GameCard } from './cardsData';
 import { CardPreview } from './CardPreview';
+import { CraftPickModal } from './CraftPickModal';
+import { findInstrumentById } from './instrumentData';
 import {
   buildCardFromParts,
   catalogParts,
@@ -53,7 +55,7 @@ const PART_SECTIONS = [
   {
     step: 4,
     title: 'Инструмент',
-    hint: 'Алхимические инструменты и носители. 0 усталости.',
+    hint: 'Инструменты по навыкам и универсальные. 0 клеток.',
     field: 'instrumentId' as const,
     category: 'instrument' as const,
     multi: false,
@@ -95,6 +97,9 @@ export function CardConstructor({
   const [description, setDescription] = useState(editCard?.description ?? '');
   /** Последняя нажатая часть — чтобы на телефоне было видно описание сигила. */
   const [inspectId, setInspectId] = useState<string | null>(null);
+  /** Открытое окно выбора ремесленного набора. */
+  const [craftFor, setCraftFor] = useState<string | null>(null);
+  const [craftPick, setCraftPick] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!editCard) return;
@@ -315,10 +320,32 @@ export function CardConstructor({
               selectedIds={sec.multi ? parts.sigilIds : undefined}
               multi={sec.multi}
               onSelect={(id) => {
-                if (!sec.multi) pick(sec.field, id);
+                if (sec.multi) return;
+                pick(sec.field, id);
+                if (
+                  sec.category === 'instrument' &&
+                  id &&
+                  findInstrumentById(id)?.craftOptions
+                ) {
+                  setCraftFor(id);
+                }
               }}
             />
           ))}
+
+          {parts.instrumentId &&
+            findInstrumentById(parts.instrumentId)?.craftOptions && (
+              <button
+                type="button"
+                className="craft-pick-open"
+                onClick={() => setCraftFor(parts.instrumentId ?? null)}
+              >
+                Набор:{' '}
+                {findInstrumentById(parts.instrumentId)?.craftOptions?.find(
+                  (o) => o.id === craftPick[parts.instrumentId ?? ''],
+                )?.name ?? 'выбрать…'}
+              </button>
+            )}
 
           {parts.kvelId && (
             <div className="ctor-part-block">
@@ -485,6 +512,16 @@ export function CardConstructor({
           </div>
         </div>
       </div>
+      {craftFor && (
+        <CraftPickModal
+          instrumentId={craftFor}
+          selected={craftPick[craftFor]}
+          onPick={(optId) =>
+            setCraftPick((prev) => ({ ...prev, [craftFor]: optId }))
+          }
+          onClose={() => setCraftFor(null)}
+        />
+      )}
     </div>
   );
 }

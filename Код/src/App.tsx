@@ -5,7 +5,6 @@ import { SkillTree } from './SkillTree';
 import { Sidebar } from './Sidebar';
 import { CharacterSheet } from './CharacterSheet';
 import { CardsView } from './CardsView';
-import { ConstructorView } from './ConstructorView';
 import { CellEditorView } from './CellEditorView';
 import { RulesView } from './RulesView';
 import { GMView } from './GMView';
@@ -76,7 +75,6 @@ export default function App() {
           )}
           {view === 'sheet' && <CharacterSheet />}
           {view === 'cards' && <CardsView />}
-          {view === 'constructor' && <ConstructorView />}
           {view === 'cells' && <CellEditorView />}
           {view === 'rules' && <RulesView />}
           {view === 'gm' && !isPhone && <GMView />}

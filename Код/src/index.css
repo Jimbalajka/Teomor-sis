@@ -3407,3 +3407,43 @@ body {
   display: flex;
   justify-content: flex-end;
 }
+
+/* ── Выбор ремесленного набора ───────────────────────── */
+.craft-pick-open {
+  margin-top: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+}
+.craft-pick-open:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.craft-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+.craft-pick-item {
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  font-size: 14px;
+}
+.craft-pick-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.craft-pick-item.is-picked {
+  border-color: rgba(120, 200, 255, 0.7);
+  background: rgba(120, 200, 255, 0.16);
+}
