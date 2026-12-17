@@ -8,7 +8,7 @@ export function RulesView() {
     <div className="rules-view">
       <header className="rules-view-head">
         <h2>Памятка за стол</h2>
-        <p className="muted">Эталон: docs/core/CORE.md — ядро v2</p>
+        <p className="muted">Эталон: v3/docs/CORE.md — ядро v3 (аура, таблицы, одежда)</p>
       </header>
       <RulesPanel expanded level={level} />
     </div>

@@ -1,3 +1,4 @@
+import { useIsPhone } from './useIsPhone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ReactFlow,
@@ -12,22 +13,80 @@ import {
 import '@xyflow/react/dist/style.css';
 import { useSkillTree } from './SkillTreeContext';
 import { CustomSkillNode } from './CustomSkillNode';
-import { ClusterFrameNode } from './ClusterFrameNode';
+import { ClusterFramesLayer } from './ClusterFrameNode';
 import { TreeFloatingEdge } from './TreeEdge';
 import { EditorPanel } from './EditorPanel';
 import { RaceModal } from './RaceModal';
-import { ChoiceModal } from './ChoiceModal';
+import { ChoiceModal, hasChoosableOptions } from './ChoiceModal';
+import { KvelDetailModal } from './KvelDetailModal';
 import { getNodeStatus } from './nodeStatus';
 import { SkillTreeToolbar } from './SkillTreeToolbar';
 import { isEdgeOnRoute } from './treeView';
-import { getClusterFrames } from './treeLayout';
 import type { SkillNode, SkillTreeData, ZoneType } from './types';
 
 const nodeTypes = {
   skill: CustomSkillNode,
-  clusterFrame: ClusterFrameNode,
 };
 const edgeTypes = { floating: TreeFloatingEdge };
+
+/** Шоссе: центр→дар→хаб + короткие спицы. Длинная паутина parentIds — скрыта. */
+const MAX_EDGE_LEN = 1300;
+/** Дар → гекс/ромб-хаб дальше обычного MAX (stub v3C). */
+const MAX_GIFT_HUB_LEN = 2800;
+const HIGHWAY_CATS = new Set([
+  'root',
+  'specialization',
+  'subcategory',
+  'transit_specialized',
+]);
+
+function isGiftHubSpine(a: SkillNode, b: SkillNode): boolean {
+  const giftHub = (g: SkillNode, h: SkillNode) =>
+    g.category === 'specialization' &&
+    (h.hub === 'hex' || h.hub === 'diamond' || h.hub === 'circle' || h.category === 'subcategory');
+  return giftHub(a, b) || giftHub(b, a);
+}
+
+function isCenterGiftSpine(a: SkillNode, b: SkillNode): boolean {
+  return (
+    (a.category === 'root' && b.category === 'specialization') ||
+    (b.category === 'root' && a.category === 'specialization')
+  );
+}
+
+function isSheetSkillNode(n: SkillNode): boolean {
+  // Навыки листа: круги внутри гекса (sk_<zone>_combat|social_…)
+  return n.id.startsWith('sk_') && !n.id.includes('_dice_');
+}
+
+function isHighwayEdge(a?: SkillNode, b?: SkillNode): boolean {
+  if (!a || !b) return false;
+  const dist = Math.hypot((a.x ?? 0) - (b.x ?? 0), (a.y ?? 0) - (b.y ?? 0));
+  // Магистраль дар→хаб (иначе дары «висят в воздухе»)
+  if (isGiftHubSpine(a, b) && dist <= MAX_GIFT_HUB_LEN) return true;
+  if (isCenterGiftSpine(a, b) && dist <= MAX_GIFT_HUB_LEN) return true;
+  // Дар ↛ прямые рёбра к кругам навыков (они внутри гекса).
+  if (
+    (a.category === 'specialization' && isSheetSkillNode(b)) ||
+    (b.category === 'specialization' && isSheetSkillNode(a))
+  ) {
+    return false;
+  }
+  if (dist > MAX_EDGE_LEN) return false;
+  // Спицы внутри локальной доски (короткие)
+  if (dist <= 520) return true;
+  // Магистраль по категориям
+  const spine =
+    HIGHWAY_CATS.has(a.category) ||
+    HIGHWAY_CATS.has(b.category) ||
+    a.hub === 'hex' ||
+    a.hub === 'diamond' ||
+    a.hub === 'circle' ||
+    b.hub === 'hex' ||
+    b.hub === 'diamond' ||
+    b.hub === 'circle';
+  return spine;
+}
 
 const zoneEdgeColor: Record<ZoneType, string> = {
   center: '#9ca3af',
@@ -37,34 +96,21 @@ const zoneEdgeColor: Record<ZoneType, string> = {
   wisdom: '#f59e0b',
 };
 
-function buildNodes(treeData: SkillTreeData): Node[] {
-  const frames = getClusterFrames().map((f) => ({
-    id: f.id,
-    type: 'clusterFrame' as const,
-    // nodeOrigin [0.5,0.5] — position = центр рамки = центр хаба
-    position: { x: f.cx, y: f.cy },
-    data: {
-      kind: f.kind,
-      r: f.r,
-      zone: f.zone,
-      label: f.label,
-    },
-    draggable: false,
-    selectable: false,
-    focusable: false,
-    zIndex: -2,
-  }));
-  const skills = treeData.nodes.map((n) => ({
+function buildNodes(
+  treeData: SkillTreeData,
+  onOpenKvelDetail?: (node: SkillNode) => void,
+): Node[] {
+  return treeData.nodes.map((n) => ({
     id: n.id,
     type: 'skill' as const,
     position: { x: n.x, y: n.y },
-    data: { node: n },
-    zIndex: 1,
+    data: { node: n, onOpenKvelDetail },
+    zIndex: 3,
   }));
-  return [...frames, ...skills];
 }
 
 export function SkillTree({ editMode }: { editMode: boolean }) {
+  const isPhone = useIsPhone();
   const {
     treeData,
     setTreeData,
@@ -73,20 +119,23 @@ export function SkillTree({ editMode }: { editMode: boolean }) {
     showRouteHighlight,
     routeHighlight,
   } = useSkillTree();
-  const [nodes, setNodes, onNodesChange] = useNodesState(buildNodes(treeData));
+  const [kvelDetailNode, setKvelDetailNode] = useState<SkillNode | null>(null);
+  const [nodes, setNodes, onNodesChange] = useNodesState(
+    buildNodes(treeData, setKvelDetailNode),
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showRaceModal, setShowRaceModal] = useState(false);
   const [choiceNode, setChoiceNode] = useState<SkillNode | null>(null);
   const [hoverNodeId, setHoverNodeId] = useState<string | null>(null);
-
   // Пересеять узлы, когда меняется структура древа (правка/импорт/сброс).
   useEffect(() => {
-    setNodes(buildNodes(treeData));
-  }, [treeData, setNodes]);
+    setNodes(buildNodes(treeData, setKvelDetailNode));
+  }, [treeData, setNodes, setKvelDetailNode]);
 
   const edges: Edge[] = useMemo(
     () =>
       treeData.edges.map((e) => {
+        const source = treeData.nodes.find((n) => n.id === e.from);
         const target = treeData.nodes.find((n) => n.id === e.to);
         const targetStatus = target ? getNodeStatus(target, state, treeData) : 'locked';
         const targetUnlocked = state.allocatedNodes.includes(e.to);
@@ -96,37 +145,49 @@ export function SkillTree({ editMode }: { editMode: boolean }) {
         const dimRoute = showRouteHighlight && routeHighlight.size > 0 && !onRoute;
         const linked =
           !!hoverNodeId && (e.from === hoverNodeId || e.to === hoverNodeId);
+        // Hover/маршрут показывают даже скрытые; иначе только шоссе.
+        const highway = isHighwayEdge(source, target);
+        const hidden = !highway && !linked && !onRoute;
+        const spine =
+          !!source &&
+          !!target &&
+          (isGiftHubSpine(source, target) || isCenterGiftSpine(source, target));
         return {
           id: `${e.from}-${e.to}`,
           source: e.from,
           target: e.to,
           type: 'floating',
           animated: false,
+          hidden,
           className: onRoute
             ? 'edge-route'
             : linked
               ? 'edge-linked'
               : dimRoute
                 ? 'edge-dimmed'
-                : 'edge-idle',
+                : spine
+                  ? 'edge-spine'
+                  : 'edge-idle',
           style: {
             stroke: onRoute
               ? '#facc15'
-              : linked
+              : linked || spine
                 ? color
                 : targetUnlocked
                   ? color
                   : targetStatus === 'available'
                     ? color
                     : '#64748b',
-            strokeWidth: onRoute ? 3.5 : linked ? 3 : targetUnlocked ? 2 : 1.25,
+            strokeWidth: onRoute ? 3.5 : linked ? 3 : spine ? 2.75 : targetUnlocked ? 2 : 1.25,
             opacity: dimRoute
               ? 0.08
               : linked || onRoute
                 ? 1
-                : targetUnlocked
-                  ? 0.55
-                  : 0.18,
+                : spine
+                  ? 0.72
+                  : targetUnlocked
+                    ? 0.55
+                    : 0.22,
           },
         };
       }),
@@ -142,7 +203,9 @@ export function SkillTree({ editMode }: { editMode: boolean }) {
 
   const onNodeClick = useCallback(
     (_: unknown, rfNode: Node) => {
-      const node = (rfNode.data as { node: SkillNode }).node;
+      if (rfNode.id === '__cluster_overlay__' || rfNode.type === 'clusterFrame') return;
+      const node = (rfNode.data as { node?: SkillNode }).node;
+      if (!node) return;
       if (editMode) {
         setSelectedId(node.id);
         return;
@@ -152,7 +215,7 @@ export function SkillTree({ editMode }: { editMode: boolean }) {
         if (state.level < 1 || !state.background) setShowRaceModal(true);
         return;
       }
-      // Клик по уже открытой специализации — повысить её уровень (за ОР).
+      // Уже открытый дар — ступень мастерства (новичок→зверь).
       if (
         node.category === 'specialization' &&
         state.allocatedNodes.includes(node.id)
@@ -160,9 +223,36 @@ export function SkillTree({ editMode }: { editMode: boolean }) {
         dispatch({ type: 'UPGRADE_SPECIALIZATION', zone: node.zone });
         return;
       }
+      // Уже открытый навык/кость/категория сигилов — следующая ступень.
+      if (
+        state.allocatedNodes.includes(node.id) &&
+        (node.maxLevel ?? 1) > 1 &&
+        node.category !== 'specialization'
+      ) {
+        const lvl = state.nodeLevels[node.id] ?? 1;
+        const max = node.maxLevel ?? 1;
+        if (lvl >= max) return;
+        const nextRank = lvl + 1;
+        const already = state.nodeChoices[node.id] ?? [];
+        if (
+          node.choices &&
+          node.choices.length > 0 &&
+          hasChoosableOptions(node, already, nextRank, true)
+        ) {
+          setChoiceNode(node); // попап: сигил(ы) за этот ранг
+        } else {
+          dispatch({ type: 'UPGRADE_NODE', node });
+        }
+        return;
+      }
       if (getNodeStatus(node, state, treeData) === 'available') {
-        if (node.choices && node.choices.length > 0) {
-          setChoiceNode(node); // открыть всплывающее окно выбора
+        const already = state.nodeChoices[node.id] ?? [];
+        if (
+          node.choices &&
+          node.choices.length > 0 &&
+          hasChoosableOptions(node, already, 1, false)
+        ) {
+          setChoiceNode(node);
         } else {
           dispatch({ type: 'ALLOCATE_NODE', node, treeData });
         }
@@ -241,15 +331,35 @@ export function SkillTree({ editMode }: { editMode: boolean }) {
         nodesDraggable={editMode}
         nodesConnectable={editMode}
         elementsSelectable={editMode}
+        nodeOrigin={[0.5, 0.5]}
         fitView
-        fitViewOptions={{ padding: 0.15, maxZoom: 1.1 }}
-        minZoom={0.2}
-        maxZoom={2}
+        fitViewOptions={{
+          padding: isPhone ? 0.3 : 0.2,
+          maxZoom: isPhone ? 1.15 : 1.2,
+          // На телефоне сначала кадр по очагу+дарам, иначе всё дерево схлопывается в кашу.
+          ...(isPhone
+            ? {
+                nodes: nodes.filter(
+                  (n) =>
+                    n.id === 'center_start' ||
+                    n.id.startsWith('gift_') ||
+                    n.id.startsWith('sigcat_'),
+                ),
+              }
+            : {}),
+        }}
+        minZoom={isPhone ? 0.1 : 0.2}
+        maxZoom={isPhone ? 2.8 : 2}
+        zoomOnPinch
+        panOnDrag
+        preventScrolling
         proOptions={{ hideAttribution: true }}
       >
+        <ClusterFramesLayer />
         <Background color="#1f2937" gap={28} />
         <Controls showInteractive={false} />
-        <MiniMap
+        <MiniMap className={isPhone ? 'phone-hide-minimap' : undefined}
+          
           pannable
           zoomable
           nodeColor={(n) => {
@@ -265,6 +375,12 @@ export function SkillTree({ editMode }: { editMode: boolean }) {
       {showRaceModal && <RaceModal onClose={() => setShowRaceModal(false)} />}
       {choiceNode && (
         <ChoiceModal node={choiceNode} onClose={() => setChoiceNode(null)} />
+      )}
+      {kvelDetailNode && (
+        <KvelDetailModal
+          node={kvelDetailNode}
+          onClose={() => setKvelDetailNode(null)}
+        />
       )}
     </div>
     </div>
