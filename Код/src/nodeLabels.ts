@@ -1,5 +1,6 @@
 import type { SkillNode, ZoneType } from './types';
 import type { SkillTreeState } from './types';
+import { isKvelNodeId, isSigcatNodeId, kvelRankArrow, rankArrow } from './ranks';
 
 export const DAR_STAT: Record<Exclude<ZoneType, 'center'>, string> = {
   magic: 'Разум',
@@ -33,15 +34,14 @@ function coldHint(desc: string | undefined): string | null {
 }
 
 export function nodeBonusLine(node: SkillNode, state: SkillTreeState): string | null {
-  if (node.category === 'root') return 'Старт · раса';
+  if (node.category === 'root') return 'Старт · раса / предыстория';
 
   if (node.category === 'specialization') {
     const zone = node.zone as Exclude<ZoneType, 'center'>;
     const stat = DAR_STAT[zone];
     const lvl = state.specializationLevels[zone] ?? 0;
-    if (lvl === 0) return `+1 ${stat}/ур · до 10`;
-    const extra = lvl >= 3 ? ` · +${Math.floor(lvl / 3)} уст.` : '';
-    return `+${lvl} ${stat}${extra}`;
+    if (lvl === 0) return `${stat} · ранг дара`;
+    return rankArrow(lvl, 'mastery').text;
   }
 
   if (node.category === 'subcategory') {
@@ -63,6 +63,31 @@ export function nodeBonusLine(node: SkillNode, state: SkillTreeState): string | 
   if (node.statModifiers && Object.keys(node.statModifiers).length > 0) {
     const [k, v] = Object.entries(node.statModifiers)[0];
     return `${k} ${v > 0 ? `+${v}` : v}`;
+  }
+
+  if (isKvelNodeId(node.id)) {
+    const lvl = state.allocatedNodes.includes(node.id)
+      ? state.nodeLevels[node.id] ?? 1
+      : 0;
+    return lvl > 0 ? `Квель · ${kvelRankArrow(lvl, node.maxLevel ?? 10).current}` : 'Квель · ранг';
+  }
+
+  if (isSigcatNodeId(node.id)) {
+    const lvl = state.allocatedNodes.includes(node.id)
+      ? state.nodeLevels[node.id] ?? 1
+      : 0;
+    return lvl > 0
+      ? `Сигилы · ${kvelRankArrow(lvl, node.maxLevel ?? 1).current}`
+      : 'Сигилы · ранг';
+  }
+
+  if (isSigcatNodeId(node.id)) {
+    const lvl = state.allocatedNodes.includes(node.id)
+      ? state.nodeLevels[node.id] ?? 1
+      : 0;
+    return lvl > 0
+      ? `Сигилы · ${kvelRankArrow(lvl, node.maxLevel ?? 1).current}`
+      : 'Сигилы · ранг';
   }
 
   if (node.category === 'feat') {

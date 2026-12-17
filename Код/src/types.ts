@@ -53,14 +53,31 @@ export interface SkillNode {
   choices?: NodeChoice[];
   statModifiers?: Record<string, number>;
   description?: string;
+  /** Полное описание квеля для вкладки «…» (ранги + уникальные сигилы). */
+  kvelDetail?: {
+    purpose: string;
+    req?: string;
+    ranks: { rank: number; text: string }[];
+    limit?: string;
+    uniqueCount?: number;
+    uniqueSigils: {
+      rank: number;
+      name: string;
+      cost?: number;
+      text: string;
+    }[];
+  };
   /** Только один узел из группы может быть изучен (развилка билда). */
   exclusiveGroup?: string;
+  hub?: 'hex' | 'diamond' | 'circle';
 }
 
 export interface NodeChoiceOption {
   id: string;
   label: string;
   desc?: string;
+  /** Для уникальных сигилов квеля: открывается на этом ранге. Без поля = полка каждый ранг. */
+  minRank?: number;
 }
 
 export interface NodeChoice {
@@ -93,7 +110,12 @@ export interface Race {
   name: string;
   blurb: string;
   speed: number;
+  /** @deprecated числовые «+» убраны с листа; см. skillRanks / proficiencies. */
   statModifiers: Record<string, number>;
+  /** Стартовые ранги навыков (1 = новичок / 1к4). */
+  skillRanks?: Record<string, number>;
+  /** Владения и заделы текстом (не «+N»). */
+  proficiencies?: string[];
   abilities: string[];
   choices?: RaceChoice[];
 }
@@ -105,6 +127,8 @@ export interface SkillTreeState {
   raceChoices: Record<string, string>;
   allocatedNodes: string[];
   specializationLevels: Record<ZoneType, number>;
+  /** Ступени мастерства/кости у узла (1..maxLevel). Дары дублируются в specializationLevels. */
+  nodeLevels: Record<string, number>;
   /** ОР — Очко Развития (единая валюта древа). */
   orPoints: number;
   /** Раны и усталость — считает приложение, игрок только отмечает. */

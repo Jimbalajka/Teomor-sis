@@ -5,8 +5,20 @@ import { useSkillTree } from './SkillTreeContext';
 import { blockReason, getNodeStatus, isHiddenSecret } from './nodeStatus';
 import { nodeBonusLine, nodeVisualTier } from './nodeLabels';
 import { isNodeDimmed } from './treeView';
+import {
+  isDiceSkillId,
+  isKvelNodeId,
+  isSigcatNodeId,
+  kvelRankArrow,
+  rankArrow,
+} from './ranks';
+import { collectStartingGrants } from './grants';
+import { MASTERY_MAX } from './skillTreeData';
 
-export type SkillNodeData = { node: SkillNode };
+export type SkillNodeData = {
+  node: SkillNode;
+  onOpenKvelDetail?: (node: SkillNode) => void;
+};
 
 /** Легенда эталона путей: синий=путь, серый=общие, чёрный=профы/углубления. */
 export function nodeLegendRole(node: SkillNode): 'path' | 'common' | 'prof' | 'other' {
@@ -34,7 +46,8 @@ export function nodeLegendRole(node: SkillNode): 'path' | 'common' | 'prof' | 'o
 
 
 export function CustomSkillNode({ data }: NodeProps) {
-  const { node } = data as unknown as SkillNodeData;
+  const { node, onOpenKvelDetail } = data as unknown as SkillNodeData;
+  const isKvel = isKvelNodeId(node.id) && !!node.kvelDetail;
   const {
     state,
     treeData,
@@ -55,6 +68,31 @@ export function CustomSkillNode({ data }: NodeProps) {
     node.category === 'specialization'
       ? state.specializationLevels[node.zone] ?? 0
       : undefined;
+  const nodeLvl =
+    node.category === 'specialization'
+      ? specLevel
+      : state.allocatedNodes.includes(node.id)
+        ? state.nodeLevels[node.id] ?? 1
+        : 0;
+  const maxLvl = node.maxLevel ?? (node.category === 'specialization' ? MASTERY_MAX : 1);
+  const treeLvl = nodeLvl ?? 0;
+  const grantLvl =
+    node.category === 'specialization' ? 0 : collectStartingGrants(state).skillRanks[node.label] ?? 0;
+  const lvl = Math.max(treeLvl, grantLvl);
+  const canUpgrade =
+    status === 'unlocked' &&
+    maxLvl > 1 &&
+    treeLvl > 0 &&
+    treeLvl < maxLvl;
+  const useNumericRank = isKvelNodeId(node.id) || isSigcatNodeId(node.id);
+  const rankKind =
+    node.category === 'specialization' || !isDiceSkillId(node.id) ? 'mastery' : 'dice';
+  const tierLabel =
+    (node.maxLevel ?? 1) > 1 && lvl > 0
+      ? useNumericRank
+        ? kvelRankArrow(lvl, maxLvl).text
+        : rankArrow(lvl, rankKind).text
+      : null;
 
   const legend = nodeLegendRole(node);
 
@@ -77,6 +115,7 @@ export function CustomSkillNode({ data }: NodeProps) {
         (node.category === 'transit_general' ||
           node.category === 'transit_specialized') &&
           'node-transit',
+        (node.hub === 'circle' || node.id.startsWith('sigcat_')) && 'node-sigcat',
         node.id.startsWith('bridge_') && 'node-bridge',
         isKeystone && 'node-keystone',
         legend === 'path' && 'node-path',
@@ -93,8 +132,24 @@ export function CustomSkillNode({ data }: NodeProps) {
       <span className="node-label">
         {hidden ? '?' : node.label}
         {bonus && !hidden && <span className="node-bonus">{bonus}</span>}
-        {specLevel !== undefined && !hidden && (
-          <span className="node-level">{specLevel}/10</span>
+        {tierLabel && !hidden && (
+          <span className="node-level">{tierLabel}</span>
+        )}
+        {isKvel && !hidden && (
+          <button
+            type="button"
+            className="node-more"
+            title="Полное описание"
+            aria-label={`Описание квеля ${node.label}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              onOpenKvelDetail?.(node);
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            …
+          </button>
         )}
       </span>
 
@@ -107,7 +162,14 @@ export function CustomSkillNode({ data }: NodeProps) {
             {node.exclusiveGroup && (
               <p className="tooltip-choice">⚔ Развилка — только один вариант из группы</p>
             )}
-            {node.description && <p className="tooltip-desc">{node.description}</p>}
+            {(node.kvelDetail?.purpose ?? node.description) && (
+              <p className="tooltip-desc">
+                {node.kvelDetail?.purpose ?? node.description}
+              </p>
+            )}
+            {isKvel && (
+              <div className="tooltip-action">… — полное описание уровней и сигилов</div>
+            )}
             {node.statModifiers && (
               <ul className="tooltip-stats">
                 {Object.entries(node.statModifiers).map(([k, v]) => (
@@ -127,6 +189,12 @@ export function CustomSkillNode({ data }: NodeProps) {
             )}
             {status === 'available' && (
               <div className="tooltip-action">Нажми, чтобы изучить</div>
+            )}
+            {canUpgrade && (
+              <div className="tooltip-action">
+                Нажми, чтобы повысить ({lvl}/{maxLvl})
+                {node.cost?.amount ? ` · ${node.cost.amount} ОР` : ''}
+              </div>
             )}
           </>
         )}

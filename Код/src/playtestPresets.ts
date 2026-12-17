@@ -51,11 +51,11 @@ export const PLAYTEST_PRESETS: PlaytestPreset[] = [
     armorBonus: 0,
     sheetFields: { name: 'Артур', notes: 'Искра Сути. Посох: приёмы 1–2 уст. бесплатно 1/раунд.' },
     cardIds: [
-      'kvel_potok', 'kvel_portal', 'kvel_istok',
+      'kvel_general_magic', 'kvel_magic_combat_1', 'kvel_magic_strategic_1',
       'asp_fire', 'asp_lightning', 'asp_water', 'asp_illusion',
-      'sig_fireball', 'sig_lightning', 'sig_counterspell', 'sig_healing', 'sig_wings',
-      'sig_portal_step', 'sig_minor_illusion', 'sig_misty_step', 'sig_polymorph',
-      'sig_dispel', 'sig_shield', 'sig_magic_missile',
+      'sig_strike', 'sig_weight', 'sig_shot', 'sig_radius', 'sig_burn',
+      'sig_counter', 'sig_heal1', 'sig_fly', 'sig_blink', 'sig_polymorph',
+      'sig_dispel', 'sig_ward', 'ins_alchemy_tools',
     ],
     abilities: [
       { name: 'Искра Сути', kvel: 'Поток', action: '—', cost: '—', note: '+1 макс. ран. Живой каст.' },
@@ -91,10 +91,11 @@ export const PLAYTEST_PRESETS: PlaytestPreset[] = [
     armorBonus: 1,
     sheetFields: { name: 'Геворг', notes: 'Колдун + Виэт. ● = 3/отдых. Громовой клинок = аспект + сигил.' },
     cardIds: [
-      'kvel_viet', 'kvel_pact', 'ins_duel_sword', 'ins_saber',
-      'asp_lightning', 'sig_thunder_blade', 'sig_viet_assault', 'sig_viet_disarm',
-      'sig_viet_rook', 'sig_viet_hare', 'sig_haste',
-      'sig_wlk_patron_ray', 'sig_evil_eye', 'sig_glossolalia', 'sig_misty_step',
+      'kvel_general_strength', 'kvel_strength_combat_3', 'kvel_dexterity_combat_1',
+      'ins_alchemy_kit', 'ins_mortar',
+      'asp_lightning', 'asp_steel', 'asp_impact',
+      'sig_strike', 'sig_touch', 'sig_disarm', 'sig_feint', 'sig_haste',
+      'sig_shot', 'sig_curse', 'sig_tongues', 'sig_blink',
     ],
     abilities: [
       { name: 'Стойки Виэта', kvel: 'Виэт', action: 'начало хода', cost: '—', note: 'Нatiска / Змея / Обманная — одна активна.' },
@@ -128,9 +129,10 @@ export const PLAYTEST_PRESETS: PlaytestPreset[] = [
     armorBonus: 3,
     sheetFields: { name: 'Rino', notes: 'Caçador de recompensas. Escudos 17 (Segunda Pele). Ranas máx ~4.' },
     cardIds: [
-      'kvel_cyborg', 'ins_scythe_pistol', 'ins_hidden_blade',
-      'sig_cyb_restrain', 'sig_cyb_repair', 'sig_cyb_barrage',
-      'sig_cyb_absorb', 'sig_cyb_target_lock', 'sig_cyb_confusion', 'sig_cyb_second_skin',
+      'kvel_general_dexterity', 'kvel_dexterity_combat_2', 'ins_phials', 'ins_alchemy_tools',
+      'asp_kinetic', 'asp_em', 'asp_data',
+      'sig_hold', 'sig_heal1', 'sig_shot', 'sig_extra_attack',
+      'sig_pierce', 'sig_target', 'sig_feint', 'sig_ward',
     ],
     abilities: [
       { name: 'Armamento Integrado', kvel: 'Ciborgue', action: '—', cost: '—', note: 'Serpes-pistolas + lâmina oculta integrados.' },
